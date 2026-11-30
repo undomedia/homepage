@@ -790,13 +790,20 @@ if (form) {
     form.setAttribute('aria-busy', 'true');
     sendLabel.textContent = '보내는 중…';
     status.textContent = ''; status.dataset.state = '';
+    // 문의를 메일로 넘겨 주는 서비스(FormSubmit)는 메일을 먼저 보내고 '접수됨' 답을 늦게(30~40초 뒤) 줄 때가 있습니다.
+    // 그래서 답을 넉넉히 기다리고, 기다리는 동안에는 실패가 아니라 '보내는 중'이라고 알려 줍니다.
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 20000);
+    const timeout = setTimeout(() => controller.abort(), 90000);
+    const waiting = setTimeout(() => {
+      status.dataset.state = 'pending';
+      status.textContent = '보내는 중입니다. 접수 확인까지 1분쯤 걸릴 수 있으니 창을 닫지 말고 기다려 주세요.';
+    }, 4000);
     try {
       const response = await fetch(site.inquiryEndpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
         body: JSON.stringify(payload),
+        keepalive: true,
         signal: controller.signal
       });
       const result = await response.json();
@@ -810,11 +817,19 @@ if (form) {
       } else {
         throw new Error('Submission rejected');
       }
-    } catch {
-      status.dataset.state = 'error';
-      status.textContent = '전송 결과를 확인하지 못했습니다. 입력하신 내용은 유지됩니다. 잠시 후 다시 시도해주세요.';
+    } catch (error) {
+      if (error && error.name === 'AbortError') {
+        // 1분 30초를 기다려도 답이 없을 때: 문의는 이미 전달되었을 가능성이 높으므로 실패라고 단정하지 않습니다.
+        const contact = [site.company?.email, site.company?.phone].filter(Boolean).join(' / ');
+        status.dataset.state = 'pending';
+        status.textContent = `문의를 보냈지만 접수 확인이 늦어지고 있습니다. 다시 보내지 않으셔도 됩니다. 하루 안에 연락이 없으면 ${contact || '메일이나 전화'}로 알려주세요.`;
+      } else {
+        status.dataset.state = 'error';
+        status.textContent = '문의를 보내지 못했습니다. 인터넷 연결을 확인한 뒤 다시 시도해주세요. 입력하신 내용은 유지됩니다.';
+      }
     } finally {
       clearTimeout(timeout);
+      clearTimeout(waiting);
       submitting = false; send.disabled = false;
       form.removeAttribute('aria-busy');
       sendLabel.textContent = '문의 보내기';
