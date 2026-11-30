@@ -6,7 +6,7 @@
 
 // 홈페이지 파일이 올라가 있는 GitHub 저장소와, 인터넷 관리페이지 주소
 const REPO = { owner: 'undomedia', name: 'homepage', branch: 'main' };
-const ONLINE_ADMIN = 'https://undomedia.github.io/homepage/admin.html';
+const ONLINE_ADMIN = 'https://www.undomedia.co.kr/admin.html';
 // 내 컴퓨터에서 열었는지(폴더에 저장), 인터넷에서 열었는지(GitHub 에 저장)
 const ONLINE = !['localhost', '127.0.0.1', '[::1]', ''].includes(location.hostname);
 
